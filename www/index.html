@@ -111,6 +111,8 @@ main.max{grid-template-columns:1fr!important;grid-template-rows:1fr!important}
 .bn.on{background:var(--sel);font-weight:700;color:var(--accent)}
 .bn small{color:var(--muted);font-weight:400}
 .bm2 .bl{margin-top:0}
+.bmx{margin:2px 0 12px;border-left:3px solid var(--accent);padding-left:8px}
+.bmx .bl{margin-top:4px}
 #bms{width:100%;margin:0 0 4px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:15px}
 .bl{margin-top:22px}
 .blh{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--accent)}
@@ -205,6 +207,13 @@ mark{background:#ffe08a;color:#000;border-radius:3px;padding:0 2px}
 #langs .lrow{padding-left:10px}
 #langs .gnote{font-size:12px;color:var(--muted);padding:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .lg.g{border-color:#4285f4;color:#4285f4}
+header{transition:margin-top .22s ease,opacity .18s ease;flex:none}
+header.hide{opacity:0;pointer-events:none}
+#tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none;position:relative;z-index:5}
+#tgHome,#tgMax{padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);cursor:pointer;font-size:13px}
+#tgHome:hover,#tgMax:hover{border-color:var(--accent);color:var(--accent)}
+#mod.pop{background:transparent;display:block}
+#mod.pop #mcard{position:fixed;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid var(--accent);max-height:min(70vh,520px)}
 .msg{text-align:center;color:var(--muted);margin-top:40px}
 @media (max-width:700px){.bm2{grid-template-columns:1fr}.bmL{border-right:0;padding-right:0;position:static}main{grid-template-columns:1fr;grid-template-rows:260px 1fr}#side{border-right:0;border-bottom:1px solid var(--line)}#list{width:auto;flex:1.7}#vlist{width:auto;flex:1}#q{width:auto;flex:1.7}#vq{width:auto;flex:1}.an .r{grid-template-columns:100px 1fr}}
 </style>
@@ -212,12 +221,11 @@ mark{background:#ffe08a;color:#000;border-radius:3px;padding:0 2px}
 <body>
 <header>
   <h1 id="homeBtn" role="button" tabindex="0" title="Home — all surahs"><span class="hq">☪</span><span class="ht">Al Quran</span><span class="hdot">·</span><span class="ha">القرآن الكريم</span></h1>
-  <button id="tgMax" title="Maximize the verses area (hide the surah and verse columns)">⤢ Maximize</button>
   <span id="gsw"><input id="gs" placeholder="Search all text, any language…"><button class="btn" id="gsb">Search</button></span><button id="bmb">★ Bookmarks (<span id="bmc">0</span>)</button><details id="fnt"><summary>Arabic font ▾</summary><div id="fl"></div></details><details id="lnd"><summary id="lsum">Translation ▾</summary><div id="langs"></div></details>
 </header>
+<div id="tools"><button id="tgHome" title="Home — all surahs">☪ Home</button><button id="tgMax" title="Maximize the verses area (hide the surah and verse columns)">⤢ Maximize</button><button class="cb on" id="tgS" title="Minimize / show the surah column">Surah</button><button class="cb on" id="tgV" title="Minimize / show the verse column">Verse</button></div>
 <main>
   <aside id="side">
-    <div id="colbar"><button class="cb on" id="tgS" title="Minimize / show the surah column">Surah</button><button class="cb on" id="tgV" title="Minimize / show the verse column">Verse</button></div>
     <div id="top"><input id="q" placeholder="Search Surah"><input id="vq" placeholder="Verse" title="Verse number, 2:255, or words (press Enter)"></div>
     <div id="st"></div>
     <div id="lists"><div id="list"><p class="msg">Loading…</p></div><div id="vlist"></div></div>
@@ -647,6 +655,24 @@ $("tgV").addEventListener("click",()=>{lay.V=!lay.V;applyLay()});
 $("tgMax").addEventListener("click",()=>{lay.M=!lay.M;applyLay()});
 applyLay();
 
+// HEADER: hides when you read down, comes back when you scroll up. The toolbar below it always stays.
+let hdrGuard=0,hdrHidden=false,hdrLast=0;
+function showHdr(){const h=document.querySelector("header");hdrHidden=false;h.style.marginTop="0px";h.classList.remove("hide")}
+function hideHdr(){
+  if(hdrHidden)return;const h=document.querySelector("header");
+  hdrHidden=true;h.style.marginTop=(-h.offsetHeight)+"px";h.classList.add("hide");
+  $("fnt").open=false;$("lnd").open=false;
+}
+$("view").addEventListener("scroll",()=>{
+  if(modAnchor&&!$("mod").hidden)closeMod();
+  const y=$("view").scrollTop;
+  if(Date.now()<hdrGuard){hdrLast=y;return}
+  if(y<30)showHdr();else if(y>hdrLast+6)hideHdr();else if(y<hdrLast-6)showHdr();
+  hdrLast=y;
+},{passive:true});
+window.addEventListener("resize",()=>{if($("bms")&&$("bmnames"))renderBm($("bms").value);if(modAnchor&&!$("mod").hidden)closeMod();if(hdrHidden){hdrHidden=false;hideHdr()}});
+$("tgHome").addEventListener("click",showHome);
+
 // ARABIC FONT
 const FONTS=[["Amiri",2.1],["Amiri Quran",2.2],["Scheherazade New",2.1],["Noto Naskh Arabic",2.2],["Lateef",2],["Noto Nastaliq Urdu",3]];
 let fnt=0;
@@ -716,12 +742,27 @@ function addTo(l,s,a){if(!inList(l,s,a))l.items.push({s,a,ar:(words[a]||[]).map(
 function refreshStars(){document.querySelectorAll(".bk").forEach(b=>b.textContent=isBm(cur,+b.dataset.a)?"★":"☆")}
 function selected(){return[...document.querySelectorAll(".sk:checked")].map(x=>+x.dataset.a)}
 function updateSel(){const n=selected().length;$("selc").textContent=n+" selected";$("selbar").classList.toggle("show",n>0)}
-function openMod(vs){
-  modV=vs;
+let modAnchor=null;
+function placePop(){
+  if(!modAnchor||$("mod").hidden)return;
+  const c=$("mcard"),r=modAnchor.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
+  c.style.width=Math.min(340,vw-16)+"px";
+  const w=c.offsetWidth,h=c.offsetHeight;
+  const left=Math.min(Math.max(8,r.left),Math.max(8,vw-w-8));
+  let top=r.bottom+6;                                   // open just below the icon
+  if(top+h>vh-8){const above=r.top-h-6;top=above>=8?above:Math.max(8,vh-h-8)}
+  c.style.left=left+"px";c.style.top=top+"px";
+}
+function openMod(vs,anchor){
+  modV=vs;modAnchor=anchor||null;
   const sc=l=>{const n=modV.filter(a=>inList(l,cur,a)).length;return n===modV.length?2:n>0?1:0};
   modOrder=[...lists].sort((x,y)=>sc(y)-sc(x)).map(l=>l.id);   // lists that already hold this verse come first
-  renderMod();$("mod").hidden=false;const i=$("nl");if(i)i.focus()}
-function closeMod(){$("mod").hidden=true}
+  renderMod();
+  $("mod").classList.toggle("pop",!!modAnchor);
+  if(!modAnchor)$("mcard").removeAttribute("style");
+  $("mod").hidden=false;placePop();
+  const i=$("nl");if(i)i.focus({preventScroll:true})}
+function closeMod(){$("mod").hidden=true;$("mod").classList.remove("pop");modAnchor=null}
 function renderMod(){
   $("mcard").innerHTML=`<span class="x" data-mclose="1">×</span><h3>Save ${modV.length>1?modV.length+" verses":cur+":"+modV[0]} to a bookmark list</h3><div id="mlists"></div><div class="nlr"><input id="nl" placeholder="Search a list, or type a new name…" autocomplete="off"><button class="btn" id="nlb">Create</button></div>`;
   renderMlists("");
@@ -731,6 +772,7 @@ function renderMlists(q){
   const vis=lists.filter(l=>!nq||norm(l.name).includes(nq)).sort((x,y)=>modOrder.indexOf(x.id)-modOrder.indexOf(y.id));
   $("mlists").innerHTML=vis.length?vis.map(l=>{const n=modV.filter(a=>inList(l,s,a)).length;return`<label class="ml"><input type="checkbox" data-l="${l.id}"${n===modV.length?" checked":""}${n&&n<modV.length?' data-part="1"':""}> <span>${hl(l.name,q)} <small>(${l.items.length})</small></span></label>`}).join(""):'<p class="hint">'+(lists.length?"No list matches. Click Create to make “"+esc(q.trim())+"”.":"No lists yet. Type a name below and click Create.")+"</p>";
   document.querySelectorAll("#mlists [data-part]").forEach(x=>x.indeterminate=true);
+  placePop();
 }
 function createList(){
   const name=$("nl").value.trim();if(!name)return;
@@ -742,24 +784,35 @@ function createList(){
 }
 const norm=s=>String(s||"").toLowerCase().replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,"").replace(/[ٱأإآ]/g,"ا").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);
 let bmSel=null;
+const bmNarrow=()=>!!(window.matchMedia&&window.matchMedia("(max-width:700px)").matches);
 function renderBm(q){
-  const nq=norm(q).trim();
+  const nq=norm(q).trim(),narrow=bmNarrow();
   const hit=(l,b)=>!nq||norm(l.name).includes(nq)||norm(b.s+":"+b.a+" "+b.name+" "+b.ar+" "+b.note).includes(nq);
   const vis=lists.filter(l=>!nq||norm(l.name).includes(nq)||l.items.some(b=>hit(l,b)));
-  if(!vis.some(l=>l.id===bmSel))bmSel=vis[0]?vis[0].id:null;
-  $("bmnames").innerHTML=vis.length?vis.map(l=>`<div class="bn${l.id===bmSel?" on":""}" data-l="${l.id}"><span>${hl(l.name,q)}</span><small>${l.items.length}</small></div>`).join(""):'<p class="hint">'+(lists.length?"No match.":"No lists yet.")+"</p>";
+  // on a phone a list can be folded ("-"); on a wide screen one list is always shown
+  if(!(narrow&&bmSel==="-")&&!vis.some(l=>l.id===bmSel))bmSel=vis[0]?vis[0].id:null;
+  const listHtml=l=>{
+    const its=l.items.filter(b=>hit(l,b)).sort((x,y)=>x.s-y.s||x.a-y.a);
+    return`<div class="bl" data-l="${l.id}"><div class="blh"><h3>${esc(l.name)} <small>(${l.items.length})</small></h3><span><button class="lk" data-ren="1" title="Rename">✎</button><button class="lk" data-del="1" title="Delete list">🗑</button></span></div>`+
+      (its.map(b=>`<div class="bmi" data-l="${l.id}" data-s="${b.s}" data-a="${b.a}"><div class="bmt"><b>${b.s}:${b.a} · ${hl(b.name,q)}</b><span class="rm" data-rm="1" title="Remove">✕</span></div><div class="ar">${hl(b.ar,q)}</div><input class="note" placeholder="Add a note…" value="${esc(b.note)}"></div>`).join("")||'<p class="hint">Nothing here.</p>')+"</div>";
+  };
+  const nameRow=l=>`<div class="bn${l.id===bmSel?" on":""}" data-l="${l.id}"><span>${hl(l.name,q)}</span><small>${l.items.length}</small></div>`;
+  const empty='<p class="msg">'+(lists.length?"No bookmarks match “"+esc(q)+"”.":"No bookmark lists yet. Click ☆ next to a verse to create one.")+"</p>";
+  if(narrow){
+    // phone: the clicked list opens right below its own name
+    $("bmnames").innerHTML=vis.length?vis.map(l=>nameRow(l)+(l.id===bmSel?`<div class="bmx">${listHtml(l)}</div>`:"")).join(""):empty;
+    $("bmr").innerHTML="";return;
+  }
+  $("bmnames").innerHTML=vis.length?vis.map(nameRow).join(""):'<p class="hint">'+(lists.length?"No match.":"No lists yet.")+"</p>";
   const l=lists.find(x=>x.id===bmSel);
-  if(!l){$("bmr").innerHTML='<p class="msg">'+(lists.length?"No bookmarks match “"+esc(q)+"”.":"No bookmark lists yet. Click ☆ next to a verse to create one.")+"</p>";return}
-  const its=l.items.filter(b=>hit(l,b)).sort((x,y)=>x.s-y.s||x.a-y.a);
-  $("bmr").innerHTML=`<div class="bl" data-l="${l.id}"><div class="blh"><h3>${esc(l.name)} <small>(${l.items.length})</small></h3><span><button class="lk" data-ren="1" title="Rename">✎</button><button class="lk" data-del="1" title="Delete list">🗑</button></span></div>`+
-    (its.map(b=>`<div class="bmi" data-l="${l.id}" data-s="${b.s}" data-a="${b.a}"><div class="bmt"><b>${b.s}:${b.a} · ${hl(b.name,q)}</b><span class="rm" data-rm="1" title="Remove">✕</span></div><div class="ar">${hl(b.ar,q)}</div><input class="note" placeholder="Add a note…" value="${esc(b.note)}"></div>`).join("")||'<p class="hint">Nothing here.</p>')+"</div>";
+  $("bmr").innerHTML=l?listHtml(l):empty;
 }
 function showBm(){
   const prev=$("bms")?$("bms").value:"";
   const total=lists.reduce((n,l)=>n+l.items.length,0);
   $("view").innerHTML=`<div class="bmh"><h2>★ My Bookmarks (${total})</h2><div><button class="btn" id="bmexp">Export</button> <button class="btn" id="bmimp">Import</button><input type="file" id="bmf" accept=".json" hidden></div></div>
   <div class="bm2"><div class="bmL"><input id="bms" placeholder="Search lists, surah, verse (2:255), Arabic, note…" value="${esc(prev)}"><div id="bmnames"></div></div><div id="bmr"></div></div>`;
-  renderBm(prev);$("view").scrollTop=0;updateSel();
+  renderBm(prev);$("view").scrollTop=0;showHdr();updateSel();
 }
 function exportBm(){
   const blob=new Blob([JSON.stringify({app:"quran-reader",version:2,lists},null,2)],{type:"application/json"});
@@ -857,7 +910,7 @@ function renderHome(f){
 function showHome(){
   homeMode=true;cur=null;hlTerm="";closePanels();
   renderList($("q").value);renderVerses("");$("vq").value="";$("st").textContent="";
-  $("view").scrollTop=0;updateSel();
+  $("view").scrollTop=0;showHdr();updateSel();
 }
 async function open(n,keep){
   homeMode=false;if(!keep)hlTerm="";
@@ -880,7 +933,7 @@ async function open(n,keep){
       words[v]=ws;
       return `<div class="v" data-a="${v}"><input type="checkbox" class="sk" data-a="${v}" title="Select this verse"><span class="no">${n}:${v}</span><button class="bk" data-a="${v}" title="Bookmark">${isBm(n,v)?"★":"☆"}</button><button class="tf-btn" data-a="${v}" title="তাফসীর ইবনে কাসীর (বাংলা) — Tafsir Ibn Kathir in Bangla">📖</button><button class="sa-btn" data-a="${v}" title="Sentence analysis — simple / compound / complex, tense, conditional">🧩</button><div class="ar">${ws.map((w,k)=>`<span class="w${wordHit(w.ar,hlTerm)?" hitq":""}" data-v="${v}" data-k="${k}">${esc(w.ar)}</span>`).join(" ")}</div><div class="an" id="an${v}"></div><div class="tx" id="tx${v}"></div><div class="sa" id="sa${v}"></div><div class="tf" id="tf${v}"></div></div>`;
     }).join("");
-    $("view").innerHTML=html;$("view").scrollTop=0;updateSel();await fillTrans();
+    $("view").innerHTML=html;$("view").scrollTop=0;showHdr();updateSel();await fillTrans();
   }catch(e){$("view").innerHTML='<p class="msg">Could not load verses. Check your internet connection.</p>'}
 }
 function showWord(el){
@@ -921,6 +974,7 @@ function alignTo(a){
   view.scrollTop=el.getBoundingClientRect().top-view.getBoundingClientRect().top+view.scrollTop-6;
 }
 function goAyah(a){
+  hdrGuard=Date.now()+2200;
   const el=document.querySelector(`.v[data-a="${a}"]`);
   if(!el){$("st").textContent="Verse "+a+" not found in this surah.";return}
   $("st").textContent="";
@@ -1053,6 +1107,7 @@ function renderLangMenu(){
   $("lbody").innerHTML=h;
 }
 function openKeyModal(){
+  $("mod").classList.remove("pop");$("mcard").removeAttribute("style");modAnchor=null;
   $("mcard").innerHTML=`<span class="x" data-mclose="1">×</span><h3>Google Translate API key</h3>
   <p class="hint" style="text-align:left">1. Open console.cloud.google.com, create a project and turn on billing (needed even for the free monthly allowance).<br>2. APIs &amp; Services → Library → enable <b>Cloud Translation API</b>.<br>3. APIs &amp; Services → Credentials → Create credentials → <b>API key</b>. Restrict it to “Cloud Translation API”.<br><br>The key is saved only on this device. Verses are translated from the English translation and each verse is translated once, then stored on this device.</p>
   <input id="gk" placeholder="Paste your API key here" value="${esc(gkey)}" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)">
@@ -1094,8 +1149,15 @@ $("view").addEventListener("click",async e=>{
   if(e.target.dataset.saclose)return toggleSA(+e.target.dataset.saclose);
   const tb=e.target.closest(".tf-btn");if(tb)return toggleTafsir(+tb.dataset.a);
   if(e.target.dataset.tfclose)return toggleTafsir(+e.target.dataset.tfclose);
-  const bk=e.target.closest(".bk");if(bk)return openMod([+bk.dataset.a]);
-  const bn=e.target.closest(".bn");if(bn){bmSel=bn.dataset.l;return renderBm($("bms").value)}
+  const bk=e.target.closest(".bk");if(bk){if(!$("mod").hidden&&modAnchor===bk)return closeMod();return openMod([+bk.dataset.a],bk)}
+  const bn=e.target.closest(".bn");
+  if(bn){
+    const id=bn.dataset.l,narrow=bmNarrow();
+    bmSel=narrow&&bmSel===id?"-":id;            // phone: tap again to fold the list
+    renderBm($("bms").value);
+    if(narrow&&bmSel===id){hdrGuard=Date.now()+1200;const r=document.querySelector('.bn[data-l="'+id+'"]');if(r)r.scrollIntoView({block:"start"})}
+    return;
+  }
   const bi=e.target.closest(".bmi");
   if(bi){
     const l=lists.find(x=>x.id===bi.dataset.l);
@@ -1157,7 +1219,7 @@ $("homeBtn").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")show
 $("gs").addEventListener("keydown",e=>{if(e.key==="Enter")searchAyah($("gs").value)});
 $("gsb").addEventListener("click",()=>searchAyah($("gs").value));
 $("view").addEventListener("input",e=>{if(e.target.id==="bms")renderBm(e.target.value)});
-$("selsave").addEventListener("click",()=>openMod(selected()));
+$("selsave").addEventListener("click",()=>openMod(selected(),$("selsave")));
 $("selclr").addEventListener("click",()=>{document.querySelectorAll(".sk:checked").forEach(x=>x.checked=false);updateSel()});
 $("mod").addEventListener("click",e=>{
   if(e.target.id==="mod"||e.target.dataset.mclose)return closeMod();
