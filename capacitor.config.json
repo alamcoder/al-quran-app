@@ -1,0 +1,7 @@
+{
+  "appId": "app.alquran.reader",
+  "appName": "Al Quran",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "backgroundColor": "#0F6B4F" }
+}
