@@ -664,13 +664,13 @@ function hideHdr(){
   $("fnt").open=false;$("lnd").open=false;
 }
 $("view").addEventListener("scroll",()=>{
-  if(modAnchor&&!$("mod").hidden)closeMod();
+  if(modAnchor&&!$("mod").hidden&&Math.abs($("view").scrollTop-modScroll)>80)closeMod();   // small shifts (keyboard) keep it open
   const y=$("view").scrollTop;
   if(Date.now()<hdrGuard){hdrLast=y;return}
   if(y<30)showHdr();else if(y>hdrLast+6)hideHdr();else if(y<hdrLast-6)showHdr();
   hdrLast=y;
 },{passive:true});
-window.addEventListener("resize",()=>{if($("bms")&&$("bmnames"))renderBm($("bms").value);if(modAnchor&&!$("mod").hidden)closeMod();if(hdrHidden){hdrHidden=false;hideHdr()}});
+window.addEventListener("resize",()=>{if($("bms")&&$("bmnames"))renderBm($("bms").value);placePop();if(hdrHidden){hdrHidden=false;hideHdr()}});
 $("tgHome").addEventListener("click",showHome);
 
 // ARABIC FONT
@@ -742,7 +742,7 @@ function addTo(l,s,a){if(!inList(l,s,a))l.items.push({s,a,ar:(words[a]||[]).map(
 function refreshStars(){document.querySelectorAll(".bk").forEach(b=>b.textContent=isBm(cur,+b.dataset.a)?"★":"☆")}
 function selected(){return[...document.querySelectorAll(".sk:checked")].map(x=>+x.dataset.a)}
 function updateSel(){const n=selected().length;$("selc").textContent=n+" selected";$("selbar").classList.toggle("show",n>0)}
-let modAnchor=null;
+let modAnchor=null,modScroll=0;
 function placePop(){
   if(!modAnchor||$("mod").hidden)return;
   const c=$("mcard"),r=modAnchor.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
@@ -754,14 +754,15 @@ function placePop(){
   c.style.left=left+"px";c.style.top=top+"px";
 }
 function openMod(vs,anchor){
-  modV=vs;modAnchor=anchor||null;
+  modV=vs;modAnchor=anchor||null;modScroll=$("view").scrollTop;
   const sc=l=>{const n=modV.filter(a=>inList(l,cur,a)).length;return n===modV.length?2:n>0?1:0};
   modOrder=[...lists].sort((x,y)=>sc(y)-sc(x)).map(l=>l.id);   // lists that already hold this verse come first
   renderMod();
   $("mod").classList.toggle("pop",!!modAnchor);
   if(!modAnchor)$("mcard").removeAttribute("style");
   $("mod").hidden=false;placePop();
-  const i=$("nl");if(i)i.focus({preventScroll:true})}
+  const i=$("nl"),touch=window.matchMedia&&window.matchMedia("(pointer:coarse)").matches;
+  if(i&&!touch)i.focus({preventScroll:true})}      // on a phone do not open the keyboard by itself
 function closeMod(){$("mod").hidden=true;$("mod").classList.remove("pop");modAnchor=null}
 function renderMod(){
   $("mcard").innerHTML=`<span class="x" data-mclose="1">×</span><h3>Save ${modV.length>1?modV.length+" verses":cur+":"+modV[0]} to a bookmark list</h3><div id="mlists"></div><div class="nlr"><input id="nl" placeholder="Search a list, or type a new name…" autocomplete="off"><button class="btn" id="nlb">Create</button></div>`;
