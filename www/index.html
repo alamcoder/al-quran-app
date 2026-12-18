@@ -207,15 +207,20 @@ mark{background:#ffe08a;color:#000;border-radius:3px;padding:0 2px}
 #langs .lrow{padding-left:10px}
 #langs .gnote{font-size:12px;color:var(--muted);padding:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .lg.g{border-color:#4285f4;color:#4285f4}
-header{transition:margin-top .22s ease,opacity .18s ease;flex:none}
+header{transition:opacity .15s ease;flex:none}
+#view,#vlist,#list{overflow-anchor:none}
+#view{overscroll-behavior-y:contain}
 header.hide{opacity:0;pointer-events:none}
 #tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none;position:relative;z-index:5}
-#tgHome,#tgMax{padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);cursor:pointer;font-size:13px}
-#tgHome:hover,#tgMax:hover{border-color:var(--accent);color:var(--accent)}
+#tgHome,#tgMax,#tgAuto{padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);cursor:pointer;font-size:13px}
+#tgHome:hover,#tgMax:hover,#tgAuto:hover{border-color:var(--accent);color:var(--accent)}
 #mod.pop{background:transparent;display:block}
 #mod.pop #mcard{position:fixed;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid var(--accent);max-height:min(70vh,520px)}
 .msg{text-align:center;color:var(--muted);margin-top:40px}
 @media (max-width:700px){.bm2{grid-template-columns:1fr}.bmL{border-right:0;padding-right:0;position:static}main{grid-template-columns:1fr;grid-template-rows:260px 1fr}#side{border-right:0;border-bottom:1px solid var(--line)}#list{width:auto;flex:1.7}#vlist{width:auto;flex:1}#q{width:auto;flex:1.7}#vq{width:auto;flex:1}.an .r{grid-template-columns:100px 1fr}}
+@media (max-width:700px){
+  #langs,#fl{position:fixed;left:8px;right:8px;top:auto;bottom:8px;width:auto;min-width:0;max-height:68vh;overflow-y:auto;z-index:40;box-shadow:0 -8px 28px rgba(0,0,0,.4);-webkit-overflow-scrolling:touch}
+}
 </style>
 </head>
 <body>
@@ -223,7 +228,7 @@ header.hide{opacity:0;pointer-events:none}
   <h1 id="homeBtn" role="button" tabindex="0" title="Home — all surahs"><span class="hq">☪</span><span class="ht">Al Quran</span><span class="hdot">·</span><span class="ha">القرآن الكريم</span></h1>
   <span id="gsw"><input id="gs" placeholder="Search all text, any language…"><button class="btn" id="gsb">Search</button></span><button id="bmb">★ Bookmarks (<span id="bmc">0</span>)</button><details id="fnt"><summary>Arabic font ▾</summary><div id="fl"></div></details><details id="lnd"><summary id="lsum">Translation ▾</summary><div id="langs"></div></details>
 </header>
-<div id="tools"><button id="tgHome" title="Home — all surahs">☪ Home</button><button id="tgMax" title="Maximize the verses area (hide the surah and verse columns)">⤢ Maximize</button><button class="cb on" id="tgS" title="Minimize / show the surah column">Surah</button><button class="cb on" id="tgV" title="Minimize / show the verse column">Verse</button></div>
+<div id="tools"><button id="tgHome" title="Home — all surahs">☪ Home</button><button id="tgMax" title="Maximize the verses area (hide the surah and verse columns)">⤢ Maximize</button><button class="cb on" id="tgS" title="Minimize / show the surah column">Surah</button><button class="cb on" id="tgV" title="Minimize / show the verse column">Verse</button><button id="tgAuto" title="Hide the top bar while you read down">Auto-hide: on</button></div>
 <main>
   <aside id="side">
     <div id="top"><input id="q" placeholder="Search Surah"><input id="vq" placeholder="Verse" title="Verse number, 2:255, or words (press Enter)"></div>
@@ -656,21 +661,28 @@ $("tgMax").addEventListener("click",()=>{lay.M=!lay.M;applyLay()});
 applyLay();
 
 // HEADER: hides when you read down, comes back when you scroll up. The toolbar below it always stays.
-let hdrGuard=0,hdrHidden=false,hdrLast=0;
-function showHdr(){const h=document.querySelector("header");hdrHidden=false;h.style.marginTop="0px";h.classList.remove("hide")}
+let hdrGuard=0,hdrHidden=false,hdrLast=0,hdrLock=0,hdrDown=0,hdrUp=0,autoHide=true;
+try{autoHide=localStorage.getItem("autohide")!=="0"}catch(e){}
+function showHdr(){const h=document.querySelector("header");hdrHidden=false;h.style.marginTop="0px";h.classList.remove("hide");hdrLock=Date.now()+500;hdrDown=hdrUp=0}
 function hideHdr(){
   if(hdrHidden)return;const h=document.querySelector("header");
   hdrHidden=true;h.style.marginTop=(-h.offsetHeight)+"px";h.classList.add("hide");
-  $("fnt").open=false;$("lnd").open=false;
+  $("fnt").open=false;$("lnd").open=false;hdrLock=Date.now()+500;hdrDown=hdrUp=0;
 }
 $("view").addEventListener("scroll",()=>{
-  if(modAnchor&&!$("mod").hidden&&Math.abs($("view").scrollTop-modScroll)>80)closeMod();   // small shifts (keyboard) keep it open
-  const y=$("view").scrollTop;
-  if(Date.now()<hdrGuard){hdrLast=y;return}
-  if(y<30)showHdr();else if(y>hdrLast+6)hideHdr();else if(y<hdrLast-6)showHdr();
-  hdrLast=y;
+  const v=$("view"),y=v.scrollTop,now=Date.now(),dy=y-hdrLast;hdrLast=y;
+  if(modAnchor&&!$("mod").hidden&&Math.abs(y-modScroll)>80)closeMod();   // small shifts (keyboard) keep it open
+  if(!autoHide){if(hdrHidden)showHdr();return}
+  if(now<hdrGuard||now<hdrLock)return;                  // the page height is changing: ignore these events (this stopped the shaking)
+  if(y<40){if(hdrHidden)showHdr();return}
+  if(dy>0){hdrDown+=dy;hdrUp=0}else if(dy<0){hdrUp-=dy;hdrDown=0}
+  if(hdrDown>28&&!hdrHidden&&v.scrollHeight-v.clientHeight>300)hideHdr();
+  else if(hdrUp>28&&hdrHidden)showHdr();
 },{passive:true});
-window.addEventListener("resize",()=>{if($("bms")&&$("bmnames"))renderBm($("bms").value);placePop();if(hdrHidden){hdrHidden=false;hideHdr()}});
+window.addEventListener("resize",()=>{if($("bms")&&$("bmnames"))renderBm($("bms").value);placePop();if(hdrHidden){const h=document.querySelector("header");h.style.marginTop=(-h.offsetHeight)+"px"}});
+function updAuto(){$("tgAuto").textContent="Auto-hide: "+(autoHide?"on":"off");$("tgAuto").classList.toggle("on",autoHide)}
+$("tgAuto").addEventListener("click",()=>{autoHide=!autoHide;try{localStorage.setItem("autohide",autoHide?"1":"0")}catch(e){}if(!autoHide)showHdr();updAuto()});
+updAuto();
 $("tgHome").addEventListener("click",showHome);
 
 // ARABIC FONT
@@ -965,8 +977,8 @@ function renderVerses(f){
   $("vlist").innerHTML=h;
 }
 function markV(a,scroll){
-  curV=a;
-  document.querySelectorAll("#vlist .s").forEach(x=>{const on=+x.dataset.a===a;x.classList.toggle("on",on);if(on&&scroll)x.scrollIntoView({block:"nearest"})});
+  const changed=a!==curV;curV=a;
+  document.querySelectorAll("#vlist .s").forEach(x=>{const on=+x.dataset.a===a;x.classList.toggle("on",on);if(on&&scroll&&changed)x.scrollIntoView({block:"nearest"})});
 }
 let userScrolled=false;
 function alignTo(a){
