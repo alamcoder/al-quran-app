@@ -1609,6 +1609,40 @@ $("wll").addEventListener("change",e=>{
   wlang=e.target.value;try{localStorage.setItem("wlang",wlang)}catch(_){}
   $("wld").open=false;refreshMeanings();
 });
+
+/* ---- ANDROID APP (Capacitor): export bookmarks via the share sheet, and make the phone's Back button close menus first ---- */
+(function(){
+  const C=window.Capacitor;
+  if(!C||!(C.isNativePlatform&&C.isNativePlatform()))return;
+  const P=C.Plugins||{};
+  // Export / save a file: write it to the app cache, then open Android's share sheet (Save to Drive, Files, WhatsApp, ...)
+  if(!window.AndroidStore){
+    window.AndroidStore={saveFile(name,mime,text){
+      const FS=P.Filesystem,SH=P.Share;
+      if(!FS||!SH){alert("Export needs the newest version of the app. Please install the latest APK.");return}
+      FS.writeFile({path:name,data:text,directory:"CACHE",encoding:"utf8"})
+        .then(r=>SH.share({title:name,text:name,url:r.uri,dialogTitle:"Save or send your file"}))
+        .catch(e=>{if(!/cancel/i.test(String(e&&e.message||e)))alert("Could not export: "+(e&&e.message||e))});
+    }};
+  }
+  // Back button: close the top-most open thing first; leave the app only from the Home screen
+  const App=P.App;
+  if(App&&App.addListener){
+    App.addListener("backButton",()=>{
+      let did=false;
+      ["fnt","lnd","tfd","wld"].forEach(id=>{const d=$(id);if(d&&d.open){d.open=false;did=true}});
+      if(did)return;
+      if(!$("mod").hidden){closeMod();return}
+      if(document.querySelector(".an.show,.tf.show,.sa.show")){closePanels();return}
+      if(document.querySelector(".sk:checked")&&$("selclr")){$("selclr").click();return}
+      const h=document.querySelector("header");
+      if(h&&h.classList.contains("searching")){h.classList.remove("searching");return}
+      if(isPhone()&&(lay.S||lay.V)){phoneCloseSide();return}
+      if(!homeMode||cur){showHome();return}
+      App.exitApp();
+    });
+  }
+})();
 function renderHome(f){
   const f0=String(f||"").trim(),fl=f0.toLowerCase();
   const list=surahs.filter(s=>!fl||s.englishName.toLowerCase().includes(fl)||s.englishNameTranslation.toLowerCase().includes(fl)||String(s.number)===fl||s.name.includes(f0));
@@ -1640,9 +1674,15 @@ async function open(n,keep){
     html+=ar.ayahs.map((a,i)=>{
       const v=a.numberInSurah;
       let ws=qw&&qw[v];
-      if(!ws){let t=a.text;if(bism&&i===0)t=t.split(" ").slice(4).join(" ");ws=t.split(" ").filter(Boolean).map(x=>({ar:x}))}
+      if(!ws){let t=a.text;if(bism&&i===0)t=t.split(" ").slice(4).join(" ");const STOP=/^[\u0610-\u061A\u06D6-\u06DC\u06DE-\u06E9\u06EA-\u06ED]+$/;
+        ws=[];let pend="";
+        t.split(" ").filter(Boolean).forEach(x=>{
+          if(STOP.test(x)){if(ws.length)ws[ws.length-1].sg=(ws[ws.length-1].sg||"")+x;else pend+=x}   // pause / hizb signs are not words
+          else{ws.push({ar:x,pg:pend});pend=""}
+        });
+        if(n===37&&v===130&&ws.length===4)ws.splice(2,2,{ar:ws[2].ar+" "+ws[3].ar,pg:"",sg:ws[3].sg})}   // «إل ياسين» is one word in the grammar data
       words[v]=ws;
-      return `<div class="v" data-a="${v}"><input type="checkbox" class="sk" data-a="${v}" title="Select this verse"><span class="no">${n}:${v}</span><button class="bk" data-a="${v}" title="Bookmark">${isBm(n,v)?"★":"☆"}</button><button class="tf-btn" data-a="${v}" title="তাফসীর ইবনে কাসীর (বাংলা) — Tafsir Ibn Kathir in Bangla">📖</button><button class="sa-btn" data-a="${v}" title="Sentence analysis — simple / compound / complex, tense, conditional">🧩</button><div class="ar">${ws.map((w,k)=>`<span class="w${wordHit(w.ar,hlTerm)?" hitq":""}" data-v="${v}" data-k="${k}">${esc(w.ar)}</span>`).join(" ")}</div><div class="an" id="an${v}"></div><div class="tx" id="tx${v}"></div><div class="sa" id="sa${v}"></div><div class="tf" id="tf${v}"></div></div>`;
+      return `<div class="v" data-a="${v}"><input type="checkbox" class="sk" data-a="${v}" title="Select this verse"><span class="no">${n}:${v}</span><button class="bk" data-a="${v}" title="Bookmark">${isBm(n,v)?"★":"☆"}</button><button class="tf-btn" data-a="${v}" title="তাফসীর ইবনে কাসীর (বাংলা) — Tafsir Ibn Kathir in Bangla">📖</button><button class="sa-btn" data-a="${v}" title="Sentence analysis — simple / compound / complex, tense, conditional">🧩</button><div class="ar">${ws.map((w,k)=>(w.pg?`<span class="sg">${esc(w.pg)}</span> `:"")+`<span class="w${wordHit(w.ar,hlTerm)?" hitq":""}" data-v="${v}" data-k="${k}">${esc(w.ar)}</span>`+(w.sg?` <span class="sg">${esc(w.sg)}</span>`:"")).join(" ")}</div><div class="an" id="an${v}"></div><div class="tx" id="tx${v}"></div><div class="sa" id="sa${v}"></div><div class="tf" id="tf${v}"></div></div>`;
     }).join("");
     $("view").innerHTML=html;$("view").scrollTop=0;showHdr();updateSel();recordRead(n,1);await fillTrans();
   }catch(e){$("view").innerHTML='<p class="msg">Could not load verses. Check your internet connection.</p>'}
