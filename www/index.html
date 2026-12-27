@@ -344,6 +344,10 @@ main,#main,#side,#view,#lists,#top{min-width:0}
 #wll label:last-child{border-bottom:0}
 #wll .gnote{font-size:12px;color:var(--muted);padding:6px 0}
 @media (max-width:700px){#wll{position:fixed;left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:68vh;z-index:40;box-shadow:0 -8px 28px rgba(0,0,0,.4)}}
+
+/* word dropdown sits inside the Arabic text block, right after the tapped line */
+.v .ar>.an{font-family:system-ui,Segoe UI,Arial,sans-serif;line-height:1.45;font-weight:400;white-space:normal;word-spacing:normal;letter-spacing:normal;text-indent:0}
+.an .vt:not(:empty){margin:8px 0 6px}
 </style>
 </head>
 <body>
@@ -1670,6 +1674,33 @@ $("wll").addEventListener("change",e=>{
     else if(typeof C.addListener==="function")C.addListener("App","backButton",onBack);
   }catch(e){}
 })();
+
+/* ---- KEEP YOUR PLACE: a word / analysis / tafsir dropdown opens under the tapped text.
+   When it closes, scroll back so that same text is exactly where it was on the screen when you tapped it. ---- */
+(function(){
+  const view=$("view");
+  let anchor=null;
+  const popOpen=()=>document.querySelector(".an.show,.tf.show,.sa.show");
+  const off=el=>el.getBoundingClientRect().top-view.getBoundingClientRect().top;
+  const target=()=>{
+    const w=view.querySelector(".w.on");if(w)return w;
+    const p=popOpen();return p?(p.closest(".v")||p):null;      // analysis / tafsir: keep the verse in place
+  };
+  new MutationObserver(()=>{
+    if(popOpen()){
+      const t=target();
+      if(t&&(!anchor||anchor.el!==t))anchor={el:t,top:off(t)};  // opened (or switched to another text): remember where it is
+    }else if(anchor){
+      const a=anchor;anchor=null;
+      if(!a.el.isConnected)return;                                // the screen was rebuilt (other surah): nothing to restore
+      const d=off(a.el)-a.top;
+      if(Math.abs(d)>1){
+        if(typeof hdrGuard!=="undefined")hdrGuard=Date.now()+700;  // do not let the header hide/show because of this jump
+        view.scrollTop+=d;
+      }
+    }
+  }).observe(view,{subtree:true,attributes:true,attributeFilter:["class"],childList:true});
+})();
 function renderHome(f){
   const f0=String(f||"").trim(),fl=f0.toLowerCase();
   const list=surahs.filter(s=>!fl||s.englishName.toLowerCase().includes(fl)||s.englishNameTranslation.toLowerCase().includes(fl)||String(s.number)===fl||s.name.includes(f0));
@@ -1714,6 +1745,19 @@ async function open(n,keep){
     $("view").innerHTML=html;$("view").scrollTop=0;showHdr();updateSel();recordRead(n,1);await fillTrans();
   }catch(e){$("view").innerHTML='<p class="msg">Could not load verses. Check your internet connection.</p>'}
 }
+
+/* The word dropdown opens right after the line of text you tapped (not after the whole verse) */
+function placeAn(el,box){
+  try{
+    const ar=el.closest(".ar");if(!ar)return;
+    const top=el.offsetTop,tol=Math.max(6,el.offsetHeight/2);
+    let ref=el;
+    ar.querySelectorAll(".w").forEach(x=>{if(Math.abs(x.offsetTop-top)<=tol)ref=x});   // last word on the same line (document order)
+    const nx=ref.nextElementSibling;
+    if(nx&&nx.classList.contains("sg")&&Math.abs(nx.offsetTop-top)<=tol)ref=nx;          // keep a pause sign with its word
+    ref.after(box);
+  }catch(e){}
+}
 function showWord(el){
   const v=el.dataset.v,k=+el.dataset.k,box=$("an"+v),w=words[v][k];
   const was=el.classList.contains("on");
@@ -1733,7 +1777,8 @@ function showWord(el){
   if(vi&&ti>-1&&VERBS[vi.root+"|"+vi.vf])rows[ti]=["Type",`<span class="vtlink" data-v="${v}" data-k="${k}">${esc(rows[ti][1])} <span class="vtgo">▾ conjugation table</span></span>`,true];
   if(w.mean)rows.unshift(["Meaning",`<span dir="${RTL.has(wlang)?"rtl":"auto"}" lang="${wlang}">${esc(w.mean)}</span>`,true]);
   const note=rows.length?"":'<div class="r"><b>Note</b><span>Grammar details are not available for this word.</span></div>';
-  box.innerHTML=`<span class="x" data-close="1">×</span><div class="hd"><span class="ar">${esc(w.ar)}</span>${w.tr?`<span>${esc(w.tr)}</span>`:""}</div>`+rows.map(r=>`<div class="r"><b>${r[0]}</b><span>${r[2]?r[1]:esc(r[1])}</span></div>`).join("")+note+'<div class="vt"></div>';
+  box.innerHTML=`<span class="x" data-close="1">×</span><div class="hd"><span class="ar">${esc(w.ar)}</span>${w.tr?`<span>${esc(w.tr)}</span>`:""}</div>`+rows.map(r=>`<div class="r"><b>${r[0]}</b><span>${r[2]?r[1]:esc(r[1])}</span></div>`+(r[0]==="Type"?'<div class="vt"></div>':"")).join("")+note+(rows.some(r=>r[0]==="Type")?"":'<div class="vt"></div>');
+  placeAn(el,box);
   box.classList.add("show");
 }
 function renderVerses(f){
