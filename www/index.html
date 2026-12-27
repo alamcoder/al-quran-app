@@ -348,12 +348,29 @@ main,#main,#side,#view,#lists,#top{min-width:0}
 /* word dropdown sits inside the Arabic text block, right after the tapped line */
 .v .ar>.an{font-family:system-ui,Segoe UI,Arial,sans-serif;line-height:1.45;font-weight:400;white-space:normal;word-spacing:normal;letter-spacing:normal;text-indent:0}
 .an .vt:not(:empty){margin:8px 0 6px}
+
+/* TEXT SIZE */
+.v>.ar{font-size:var(--arfs,26px)}
+.v .t{font-size:var(--trfs,16px)}
+.v .t[dir=rtl]{font-size:calc(var(--trfs,16px)*1.125)}
+#szd{position:relative}
+#szd summary{cursor:pointer;padding:7px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;color:var(--text);list-style:none;white-space:nowrap}
+#szd summary::-webkit-details-marker{display:none}
+#szl{position:absolute;right:0;top:115%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;z-index:30;width:min(320px,92vw);box-shadow:0 6px 18px rgba(0,0,0,.28);color:var(--text)}
+#szl .szr{padding:4px 0 10px}
+#szl .szh{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin-bottom:6px}
+#szl .szh b{color:var(--accent)}
+#szl .szc{display:flex;align-items:center;gap:8px}
+#szl input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+#szl .szc button{flex:none;min-width:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);cursor:pointer;font-size:15px}
+#szl .szc button:active{background:var(--sel)}
+#szl .szrs{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--muted);cursor:pointer;font-size:14px}
 </style>
 </head>
 <body>
 <header>
   <h1 id="homeBtn" role="button" tabindex="0" title="Home — all surahs"><span class="hq">☪</span><span class="ht">Al Quran</span><span class="hdot">·</span><span class="ha">القرآن الكريم</span></h1>
-  <button id="gsToggle" title="Search the whole Quran">🔍</button><span id="gsw"><input id="gs" placeholder="Search all text, any language…"><button class="btn" id="gsb">Search</button></span><button id="bmb">★<span class="lbl"> Bookmarks </span>(<span id="bmc">0</span>)</button><button id="acct" title="Sign in to keep your own bookmarks">👤<span class="lbl"> Sign in</span></button><details id="fnt"><summary><span class="ico">Aa</span><span class="lbl">Arabic font</span> ▾</summary><div id="fl"></div></details><details id="lnd"><summary id="lsum"><span class="ico">🌐</span><span class="lbl">Translation</span> ▾</summary><div id="langs"></div></details><details id="tfd"><summary><span class="ico">📖</span><span class="lbl">Tafsir</span> ▾</summary><div id="tfl"></div></details><details id="wld"><summary title="Language of the word-by-word meaning"><span class="ico">💬</span><span class="lbl">Word meaning</span> ▾</summary><div id="wll"></div></details>
+  <button id="gsToggle" title="Search the whole Quran">🔍</button><span id="gsw"><input id="gs" placeholder="Search all text, any language…"><button class="btn" id="gsb">Search</button></span><button id="bmb">★<span class="lbl"> Bookmarks </span>(<span id="bmc">0</span>)</button><button id="acct" title="Sign in to keep your own bookmarks">👤<span class="lbl"> Sign in</span></button><details id="szd"><summary title="Text size — Arabic and translation"><span class="ico"><span style="font-size:.78em">A</span>A</span><span class="lbl">Text size</span></summary><div id="szl"></div></details><details id="fnt"><summary><span class="ico">Aa</span><span class="lbl">Arabic font</span> ▾</summary><div id="fl"></div></details><details id="lnd"><summary id="lsum"><span class="ico">🌐</span><span class="lbl">Translation</span> ▾</summary><div id="langs"></div></details><details id="tfd"><summary><span class="ico">📖</span><span class="lbl">Tafsir</span> ▾</summary><div id="tfl"></div></details><details id="wld"><summary title="Language of the word-by-word meaning"><span class="ico">💬</span><span class="lbl">Word meaning</span> ▾</summary><div id="wll"></div></details>
 </header>
 <div id="tools"><button id="tgHome" title="Home — all surahs">☪<span class="lbl"> Home</span></button><button id="tgHist" title="Your last 5 reading places">🕘<span class="lbl"> Last read</span></button><button id="tgMax" title="Maximize the verses area (hide the surah and verse columns)">⤢<span class="lbl"> Maximize</span></button><button class="cb on" id="tgS" title="Minimize / show the surah column">Surah</button><button class="cb on" id="tgV" title="Minimize / show the verse column">Verse</button><button id="tgAuto" title="Hide the top bar while you read down">⇕<span class="lbl"> Auto-hide: on</span></button></div>
 <main>
@@ -1151,16 +1168,16 @@ $("fl").addEventListener("change",e=>{
   const i=+e.target.dataset.i;if(isNaN(i))return;
   fnt=i;try{localStorage.setItem("arfont",i)}catch(_){}applyFont();
 });
-document.addEventListener("click",e=>{if(!$("fnt").contains(e.target))$("fnt").open=false;if(!$("lnd").contains(e.target))$("lnd").open=false;if(!$("tfd").contains(e.target))$("tfd").open=false;if(!$("wld").contains(e.target))$("wld").open=false});
+document.addEventListener("click",e=>{if(!$("fnt").contains(e.target))$("fnt").open=false;if(!$("lnd").contains(e.target))$("lnd").open=false;if(!$("tfd").contains(e.target))$("tfd").open=false;if(!$("wld").contains(e.target))$("wld").open=false;if(!$("szd").contains(e.target))$("szd").open=false});
 function closePanels(){
   document.querySelectorAll(".an.show,.tf.show,.sa.show").forEach(x=>x.classList.remove("show"));
   document.querySelectorAll(".w.on").forEach(x=>x.classList.remove("on"));
 }
 document.addEventListener("click",e=>{
-  if(!e.target.closest(".w,.an,.vt,.tf,.tf-btn,.sa,.sa-btn,button,input,label,summary,select,textarea,a,.s,.res,.bmi,.bn,#mod,#selbar,#fnt,#lnd,#tfd,#wld"))closePanels();
+  if(!e.target.closest(".w,.an,.vt,.tf,.tf-btn,.sa,.sa-btn,button,input,label,summary,select,textarea,a,.s,.res,.bmi,.bn,#mod,#selbar,#fnt,#lnd,#tfd,#wld,#szd"))closePanels();
 });
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){closePanels();$("fnt").open=false;$("lnd").open=false;$("tfd").open=false;$("wld").open=false}
+  if(e.key==="Escape"){closePanels();$("fnt").open=false;$("lnd").open=false;$("tfd").open=false;$("wld").open=false;$("szd").open=false}
 });
 applyFont();
 
@@ -1657,7 +1674,7 @@ $("wll").addEventListener("change",e=>{
   // Back button: close the top-most open thing first; leave the app only from the Home screen
   const onBack=()=>{
     let did=false;
-    ["fnt","lnd","tfd","wld"].forEach(id=>{const d=$(id);if(d&&d.open){d.open=false;did=true}});
+    ["fnt","lnd","tfd","wld","szd"].forEach(id=>{const d=$(id);if(d&&d.open){d.open=false;did=true}});
     if(did)return;
     if(!$("mod").hidden){closeMod();return}
     if(document.querySelector(".an.show,.tf.show,.sa.show")){closePanels();return}
@@ -1701,6 +1718,39 @@ $("wll").addEventListener("change",e=>{
     }
   }).observe(view,{subtree:true,attributes:true,attributeFilter:["class"],childList:true});
 })();
+
+/* ---- TEXT SIZE: two sliders (Arabic text, translation text), saved on this device ---- */
+const SZ={ar:{key:"arfs",min:18,max:64,def:26,css:"--arfs",name:"Arabic text",id:"szar",val:"szav"},
+          tr:{key:"trfs",min:12,max:34,def:16,css:"--trfs",name:"Translation text",id:"sztr",val:"sztv"}};
+function szSaved(k){let v=NaN;try{v=parseFloat(localStorage.getItem(SZ[k].key))}catch(e){}return isFinite(v)?Math.min(SZ[k].max,Math.max(SZ[k].min,v)):null}
+function szNow(k){const v=szSaved(k);return v===null?SZ[k].def:v}
+function szApply(k,v,save){
+  const view=$("view"),top=view.getBoundingClientRect().top;
+  let a=null;                                    // keep the verse you are reading where it is while the text grows / shrinks
+  for(const x of view.querySelectorAll(".v")){const r=x.getBoundingClientRect();if(r.bottom>top+4){a={el:x,t:r.top-top};break}}
+  document.documentElement.style.setProperty(SZ[k].css,v+"px");
+  if(a&&a.el.isConnected){const d=a.el.getBoundingClientRect().top-top-a.t;if(Math.abs(d)>1){if(typeof hdrGuard!=="undefined")hdrGuard=Date.now()+700;view.scrollTop+=d}}
+  if(save){try{localStorage.setItem(SZ[k].key,String(v))}catch(e){}}
+}
+function szRender(){
+  $("szl").innerHTML=["ar","tr"].map(k=>`<div class="szr"><div class="szh"><span>${SZ[k].name}</span><b id="${SZ[k].val}">${szNow(k)}</b></div>
+    <div class="szc"><button type="button" data-sz="${k}" data-d="-1" aria-label="Smaller"><span style="font-size:.8em">A</span>−</button>
+    <input type="range" id="${SZ[k].id}" data-sz="${k}" min="${SZ[k].min}" max="${SZ[k].max}" step="1" value="${szNow(k)}" aria-label="${SZ[k].name} size">
+    <button type="button" data-sz="${k}" data-d="1" aria-label="Bigger">A+</button></div></div>`).join("")+'<button type="button" class="szrs" id="szreset">Reset to default sizes</button>';
+}
+function szSet(k,v){
+  v=Math.min(SZ[k].max,Math.max(SZ[k].min,Math.round(v)));
+  szApply(k,v,true);
+  const r=$(SZ[k].id),b=$(SZ[k].val);if(r)r.value=v;if(b)b.textContent=v;
+}
+["ar","tr"].forEach(k=>{const v=szSaved(k);if(v!==null)document.documentElement.style.setProperty(SZ[k].css,v+"px")});
+szRender();
+$("szl").addEventListener("input",e=>{if(e.target.type==="range")szSet(e.target.dataset.sz,+e.target.value)});
+$("szl").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="szreset"){["ar","tr"].forEach(k=>{try{localStorage.removeItem(SZ[k].key)}catch(_){}szApply(k,SZ[k].def,false);document.documentElement.style.removeProperty(SZ[k].css)});szRender();return}
+  if(b.dataset.sz)szSet(b.dataset.sz,szNow(b.dataset.sz)+(+b.dataset.d));
+});
 function renderHome(f){
   const f0=String(f||"").trim(),fl=f0.toLowerCase();
   const list=surahs.filter(s=>!fl||s.englishName.toLowerCase().includes(fl)||s.englishNameTranslation.toLowerCase().includes(fl)||String(s.number)===fl||s.name.includes(f0));
