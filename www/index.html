@@ -1610,38 +1610,65 @@ $("wll").addEventListener("change",e=>{
   $("wld").open=false;refreshMeanings();
 });
 
-/* ---- ANDROID APP (Capacitor): export bookmarks via the share sheet, and make the phone's Back button close menus first ---- */
+/* ---- ANDROID APP (Capacitor): export via the share sheet, and make the phone's Back button close menus first ----
+   Works in a plain web app: it talks to the native plugins through Capacitor's low-level bridge (nativePromise / addListener). */
 (function(){
   const C=window.Capacitor;
   if(!C||!(C.isNativePlatform&&C.isNativePlatform()))return;
-  const P=C.Plugins||{};
-  // Export / save a file: write it to the app cache, then open Android's share sheet (Save to Drive, Files, WhatsApp, ...)
+  const call=(plugin,method,opts)=>{
+    const P=C.Plugins&&C.Plugins[plugin];
+    if(P&&typeof P[method]==="function")return P[method](opts||{});
+    if(typeof C.nativePromise==="function")return C.nativePromise(plugin,method,opts||{});
+    return Promise.reject(new Error(plugin+" plugin is not available"));
+  };
+  // Last-resort export: show the text so it can be copied and pasted anywhere (Notes, WhatsApp, Gmail...)
+  function manualExport(name,text,why){
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px";
+    box.innerHTML='<div style="background:#fff;color:#222;border-radius:12px;padding:14px;width:100%;max-width:520px;max-height:88vh;display:flex;flex-direction:column;gap:8px;font:15px system-ui,sans-serif">'+
+      '<b>Copy your backup</b><div style="font-size:13px;color:#555">The share sheet could not open'+(why?" ("+String(why).replace(/[<>&]/g,"")+")":"")+'. Press Copy, then paste it into Notes or send it to yourself. To restore, save it as a .json file and use Import.</div>'+
+      '<textarea readonly style="flex:1;min-height:160px;font:12px monospace;border:1px solid #ccc;border-radius:8px;padding:6px"></textarea>'+
+      '<div style="display:flex;gap:8px"><button data-c style="flex:1;padding:10px;border:0;border-radius:8px;background:#0f6b4f;color:#fff;font-size:15px">Copy</button><button data-x style="flex:1;padding:10px;border:1px solid #999;border-radius:8px;background:#fff;font-size:15px">Close</button></div></div>';
+    const ta=box.querySelector("textarea");ta.value=text;
+    box.querySelector("[data-x]").onclick=()=>box.remove();
+    box.querySelector("[data-c]").onclick=()=>{
+      const done=()=>{box.querySelector("[data-c]").textContent="Copied ✓"};
+      ta.focus();ta.select();ta.setSelectionRange(0,text.length);
+      let ok=false;try{ok=document.execCommand("copy")}catch(e){}
+      if(ok)done();else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,()=>{});
+    };
+    document.body.appendChild(box);
+  }
   if(!window.AndroidStore){
     window.AndroidStore={saveFile(name,mime,text){
-      const FS=P.Filesystem,SH=P.Share;
-      if(!FS||!SH){alert("Export needs the newest version of the app. Please install the latest APK.");return}
-      FS.writeFile({path:name,data:text,directory:"CACHE",encoding:"utf8"})
-        .then(r=>SH.share({title:name,text:name,url:r.uri,dialogTitle:"Save or send your file"}))
-        .catch(e=>{if(!/cancel/i.test(String(e&&e.message||e)))alert("Could not export: "+(e&&e.message||e))});
+      call("Filesystem","writeFile",{path:name,data:text,directory:"CACHE",encoding:"utf8"})
+        .then(r=>call("Share","share",{title:name,text:name,url:r.uri,dialogTitle:"Save or send your file"}))
+        .catch(e=>{
+          const msg=String(e&&e.message||e||"");
+          if(/cancel/i.test(msg))return;       // the person closed the share sheet
+          manualExport(name,text,msg);
+        });
     }};
   }
   // Back button: close the top-most open thing first; leave the app only from the Home screen
-  const App=P.App;
-  if(App&&App.addListener){
-    App.addListener("backButton",()=>{
-      let did=false;
-      ["fnt","lnd","tfd","wld"].forEach(id=>{const d=$(id);if(d&&d.open){d.open=false;did=true}});
-      if(did)return;
-      if(!$("mod").hidden){closeMod();return}
-      if(document.querySelector(".an.show,.tf.show,.sa.show")){closePanels();return}
-      if(document.querySelector(".sk:checked")&&$("selclr")){$("selclr").click();return}
-      const h=document.querySelector("header");
-      if(h&&h.classList.contains("searching")){h.classList.remove("searching");return}
-      if(isPhone()&&(lay.S||lay.V)){phoneCloseSide();return}
-      if(!homeMode||cur){showHome();return}
-      App.exitApp();
-    });
-  }
+  const onBack=()=>{
+    let did=false;
+    ["fnt","lnd","tfd","wld"].forEach(id=>{const d=$(id);if(d&&d.open){d.open=false;did=true}});
+    if(did)return;
+    if(!$("mod").hidden){closeMod();return}
+    if(document.querySelector(".an.show,.tf.show,.sa.show")){closePanels();return}
+    if(document.querySelector(".sk:checked")&&$("selclr")){$("selclr").click();return}
+    const h=document.querySelector("header");
+    if(h&&h.classList.contains("searching")){h.classList.remove("searching");return}
+    if(isPhone()&&(lay.S||lay.V)){phoneCloseSide();return}
+    if(!homeMode||cur){showHome();return}
+    call("App","exitApp",{}).catch(()=>{});
+  };
+  try{
+    const P=C.Plugins&&C.Plugins.App;
+    if(P&&P.addListener)P.addListener("backButton",onBack);
+    else if(typeof C.addListener==="function")C.addListener("App","backButton",onBack);
+  }catch(e){}
 })();
 function renderHome(f){
   const f0=String(f||"").trim(),fl=f0.toLowerCase();
