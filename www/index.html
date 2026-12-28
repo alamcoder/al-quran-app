@@ -342,6 +342,13 @@ main,#main,#side,#view,#lists,#top{min-width:0}
 #wll{position:absolute;right:0;top:115%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 14px;z-index:9;width:min(320px,92vw);max-height:70vh;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #wll label{display:flex;gap:8px;align-items:center;padding:7px 0;cursor:pointer;font-size:15px;color:var(--text);border-bottom:1px solid var(--line)}
 #wll label:last-child{border-bottom:0}
+#wll .lrow{padding-left:2px}
+#wll .dlb{margin-left:auto;flex:none;border:1px solid var(--line);background:none;color:var(--accent);border-radius:8px;padding:1px 9px;cursor:pointer;font-size:14px;line-height:1.5}
+#wll .dlb:disabled{opacity:.6;cursor:default}
+#wll .dls{margin-left:auto;flex:none;color:var(--accent);font-size:11.5px}
+#wll .dls+.dlb{margin-left:6px}
+#wll .lrow.na{opacity:.55;cursor:default}
+#wll .lrow.na small{margin-left:auto;font-size:11.5px}
 #wll .gnote{font-size:12px;color:var(--muted);padding:6px 0}
 @media (max-width:700px){#wll{position:fixed;left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:68vh;z-index:40;box-shadow:0 -8px 28px rgba(0,0,0,.4)}}
 
@@ -1579,34 +1586,48 @@ function renderList(f){
    .map(s=>`<div class="s${s.number===cur?" on":""}" data-n="${s.number}"><span class="num">${s.number}</span><span class="nm" title="${s.englishNameTranslation} · ${s.numberOfAyahs} verses">${hl(s.englishName,f0)}</span></div>`).join("");
   if(homeMode)renderHome(f0);
 }
-async function getWords(n){
+async function fetchWords(n,lang){
   const out={};let page=1;
   while(page){
-    const d=await(await fetch(`${QAPI}/verses/by_chapter/${n}?language=${wlang}&words=true&word_fields=text_uthmani&per_page=50&page=${page}`)).json();
+    const r=await fetch(`${QAPI}/verses/by_chapter/${n}?language=${lang}&words=true&word_fields=text_uthmani&per_page=50&page=${page}`);
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const d=await r.json();
     d.verses.forEach(v=>{out[v.verse_number]=v.words.filter(w=>w.char_type_name==="word").map(w=>({ar:w.text_uthmani,mean:w.translation&&w.translation.text,tr:w.transliteration&&w.transliteration.text}))});
     page=d.pagination&&d.pagination.next_page;
   }
   return out;
 }
+const getWords=n=>fetchWords(n,wlang);
 
 /* ---- WORD MEANING LANGUAGE: choose the language of the word-by-word "Meaning" (data from Quran.com) ---- */
 let wlang="en";try{const x=localStorage.getItem("wlang");if(x)wlang=x}catch(e){}
-const WL_NAMES={en:"English",bn:"বাংলা (Bengali)",ur:"اردو (Urdu)",hi:"हिन्दी (Hindi)",id:"Bahasa Indonesia",tr:"Türkçe (Turkish)",ru:"Русский (Russian)",fa:"فارسی (Persian)",ta:"தமிழ் (Tamil)",ml:"മലയാളം (Malayalam)",fr:"Français (French)",de:"Deutsch (German)",es:"Español (Spanish)",zh:"中文 (Chinese)",ar:"العربية (Arabic)",it:"Italiano (Italian)",nl:"Nederlands (Dutch)",pt:"Português (Portuguese)",ms:"Bahasa Melayu (Malay)",sq:"Shqip (Albanian)",ku:"Kurdî (Kurdish)",ug:"ئۇيغۇرچە (Uyghur)",ja:"日本語 (Japanese)",ko:"한국어 (Korean)",th:"ไทย (Thai)",vi:"Tiếng Việt (Vietnamese)",bs:"Bosanski (Bosnian)",sw:"Kiswahili (Swahili)",ha:"Hausa",so:"Soomaali (Somali)",uz:"Oʻzbek (Uzbek)",az:"Azərbaycan (Azerbaijani)",kk:"Қазақша (Kazakh)",ps:"پښتو (Pashto)",sd:"سنڌي (Sindhi)",ne:"नेपाली (Nepali)",si:"සිංහල (Sinhala)",pl:"Polski (Polish)",sv:"Svenska (Swedish)",ro:"Română (Romanian)",uk:"Українська (Ukrainian)",el:"Ελληνικά (Greek)",he:"עברית (Hebrew)"};
-let WL=[["en"],["bn"],["ur"],["hi"],["id"],["tr"],["ru"],["fa"],["ta"],["ml"]],WLloaded=false;
+const WL_NAMES={en:"English",bn:"বাংলা (Bengali)",ur:"اردو (Urdu)",hi:"हिन्दी (Hindi)",id:"Bahasa Indonesia",tr:"Türkçe (Turkish)",ru:"Русский (Russian)",fa:"فارسی (Persian)",ta:"தமிழ் (Tamil)",ml:"മലയാളം (Malayalam)",fr:"Français (French)",de:"Deutsch (German)",es:"Español (Spanish)",zh:"中文 (Chinese)",ar:"العربية (Arabic)",it:"Italiano (Italian)",nl:"Nederlands (Dutch)",pt:"Português (Portuguese)",ms:"Bahasa Melayu (Malay)",sq:"Shqip (Albanian)",ku:"Kurdî (Kurdish)",ug:"ئۇيغۇرچە (Uyghur)",ja:"日本語 (Japanese)",ko:"한국어 (Korean)",th:"ไทย (Thai)",vi:"Tiếng Việt (Vietnamese)",bs:"Bosanski (Bosnian)",sw:"Kiswahili (Swahili)",ha:"Hausa",so:"Soomaali (Somali)",uz:"Oʻzbek (Uzbek)",az:"Azərbaycan (Azerbaijani)",kk:"Қазақша (Kazakh)",ps:"پښتو (Pashto)",sd:"سنڌي (Sindhi)",ne:"नेपाली (Nepali)",si:"සිංහල (Sinhala)",pl:"Polski (Polish)",sv:"Svenska (Swedish)",ro:"Română (Romanian)",uk:"Українська (Ukrainian)",el:"Ελληνικά (Greek)",he:"עברית (Hebrew)",dv:"ދިވެހި (Dhivehi)",inh:"ГӀалгӀай (Ingush)"};
+let WL=[["en"],["bn"],["zh"],["ur"],["hi"],["id"],["tr"],["fa"],["fr"],["ta"],["ml"],["sq"],["sd"],["dv"],["inh"]],WLloaded=false,WLavail=null;
+const WL_WANT=["zh","es","ko"];   // languages asked for: shown as normal rows when Quran.com has them, otherwise as "not available yet"
 try{const c=JSON.parse(localStorage.getItem("wlangs"));if(Array.isArray(c)&&c.length)WL=c}catch(e){}
 function renderWL(){
-  $("wll").innerHTML='<div class="gnote">Language of the word-by-word “Meaning” you see when you tap an Arabic word. Needs internet. If a word has no meaning in your language, the Meaning row is empty.</div>'+
-    WL.map(([c,n])=>`<label><input type="radio" name="wl" value="${esc(c)}"${c===wlang?" checked":""}> <span>${esc(WL_NAMES[c]||(n?n[0].toUpperCase()+n.slice(1):c))}</span></label>`).join("");
+  const row=([c,n])=>{
+    const nm=WL_NAMES[c]||(n?n[0].toUpperCase()+n.slice(1):c),busy=wmBusy.has(c),saved=wmSet.has(c);
+    const btn=busy?`<button type="button" class="dlb" disabled title="Downloading…">⏳ ${wmBusy.get(c)}%</button>`
+      :saved?`<span class="dls">saved</span><button type="button" class="dlb" data-wact="del" data-lang="${esc(c)}" title="Delete this download">🗑</button>`
+      :`<button type="button" class="dlb" data-wact="get" data-lang="${esc(c)}" title="Download for offline use">⬇</button>`;
+    return`<label class="lrow"><input type="radio" name="wl" value="${esc(c)}"${c===wlang?" checked":""}> <span>${esc(nm)}</span>${btn}</label>`;
+  };
+  const have=new Set(WL.map(x=>x[0])),na=WL_WANT.filter(c=>!have.has(c)).map(c=>`<div class="lrow na"><span>${esc(WL_NAMES[c]||c)}</span><small>not available yet</small></div>`).join("");
+  $("wll").innerHTML='<div class="gnote">Language of the word-by-word “Meaning” you see when you tap an Arabic word. Tap ⬇ to save a language on this device (about 1–2 MB), then the Meaning works without internet.</div>'+WL.map(row).join("")+(na?'<div class="gnote">Quran.com has no word-by-word meanings in these languages yet:</div>'+na:"");
 }
+function renderWLKeep(){const el=$("wll"),st=el?el.scrollTop:0;renderWL();if(el)el.scrollTop=st}
 async function loadWL(){
   try{
     const d=await(await fetch(QAPI+"/resources/word_by_word_translations")).json();
     const a=(d.word_by_word_translations||[]).filter(x=>x.iso_code).map(x=>[x.iso_code,x.language_name||""]);
     if(a.length){
-      const seen=new Set(),first=["en","bn","ur","hi","id","tr"];
+      const seen=new Set(),first=["en","bn","zh","ur","hi","id","tr"];
       WL=a.filter(x=>!seen.has(x[0])&&seen.add(x[0]));
       WL.sort((p,q)=>{const i=first.indexOf(p[0]),j=first.indexOf(q[0]);return(i<0?99:i)-(j<0?99:j)||String(WL_NAMES[p[0]]||p[1]).localeCompare(String(WL_NAMES[q[0]]||q[1]))});
       try{localStorage.setItem("wlangs",JSON.stringify(WL))}catch(e){}
+      WLavail=new Set(WL.map(x=>x[0]));
+      if(!WLavail.has(wlang)){wlang="en";try{localStorage.setItem("wlang","en")}catch(e){}}   // a language Quran.com no longer has: back to English
       renderWL();
     }
   }catch(e){}
@@ -1615,16 +1636,101 @@ async function refreshMeanings(){
   const n=cur;if(!n)return;
   $("st").textContent="Loading word meanings…";
   try{
-    const qw=await getWords(n);
+    const qw=(await wmLocal(wlang,n))||await getWords(n);
     if(n!==cur)return;
     let upd=0;
     Object.keys(words).forEach(v=>{const a=qw[v],b=words[v];if(a&&b&&a.length===b.length){b.forEach((w,k)=>{w.mean=a[k].mean;if(!w.tr&&a[k].tr)w.tr=a[k].tr});upd++}});
     closePanels();
     $("st").textContent=upd?"Word meanings: "+(WL_NAMES[wlang]||wlang):"No word meanings found for this language.";
-  }catch(e){$("st").textContent="Could not load word meanings. Check your internet connection."}
+  }catch(e){$("st").textContent="Could not load word meanings. Check your internet, or download this language (⬇) to use it offline."}
   setTimeout(()=>{if(/^(Word meanings|No word meanings|Could not load word)/.test($("st").textContent))$("st").textContent=""},4000);
 }
-renderWL();
+
+/* ---- OFFLINE WORD MEANINGS: saved on this device in IndexedDB (store "wm"), one record per language + one for transliteration ---- */
+const wmBusy=new Map(),wmSet=new Set(),WMC={};
+async function wmLoad(key){
+  if(WMC[key])return WMC[key];
+  try{const rec=await idbReq((await idbStore("readonly","wm")).get(key));if(rec&&rec.m&&rec.m.length===114)return WMC[key]=rec.m}catch(e){}
+  return null;
+}
+async function wmInit(){
+  try{const ks=await idbReq((await idbStore("readonly","wm")).getAllKeys());ks.forEach(k=>{if(k!=="_tl")wmSet.add(k)})}catch(e){}
+  renderWL();
+}
+// the words of one verse exactly as the offline text shows them (pause signs are not words)
+function qarWords(n,i){
+  let t=QAR[n-1][i];const v=i+1;
+  if(n!==1&&n!==9&&i===0)t=t.split(" ").slice(4).join(" ");
+  const STOP=/^[\u0610-\u061A\u06D6-\u06DC\u06DE-\u06E9\u06EA-\u06ED]+$/;
+  const ws=[];let pend="";
+  t.split(" ").filter(Boolean).forEach(x=>{
+    if(STOP.test(x)){if(ws.length)ws[ws.length-1].sg=(ws[ws.length-1].sg||"")+x;else pend+=x}
+    else{ws.push({ar:x,pg:pend});pend=""}
+  });
+  if(n===37&&v===130&&ws.length===4)ws.splice(2,2,{ar:ws[2].ar+" "+ws[3].ar,pg:"",sg:ws[3].sg});
+  return ws;
+}
+async function wmLocal(lang,n){
+  if(!wmSet.has(lang))return null;
+  const m=await wmLoad(lang);if(!m||!m[n-1])return null;
+  const tl=await wmLoad("_tl"),out={};
+  QAR[n-1].forEach((_,i)=>{
+    const ws=qarWords(n,i),a=m[n-1][i]||[],t=(tl&&tl[n-1]&&tl[n-1][i])||[];
+    if(a.length===ws.length)ws.forEach((w,k)=>{w.mean=a[k];if(t.length===ws.length&&t[k])w.tr=t[k]});
+    out[i+1]=ws;
+  });
+  return out;
+}
+// downloaded meanings first (no internet needed); otherwise Quran.com when online
+async function wordsFor(n){
+  const loc=await wmLocal(wlang,n).catch(()=>null);
+  if(loc)return loc;
+  if(navigator.onLine===false)return null;
+  return Promise.race([getWords(n),new Promise(r=>setTimeout(()=>r(null),6000))]).catch(()=>null);
+}
+async function wmGet(lang){
+  if(wmBusy.has(lang)||wmSet.has(lang))return;
+  const nm=WL_NAMES[lang]||lang;
+  if(!WL.some(x=>x[0]===lang)||(WLavail&&!WLavail.has(lang))){$("st").textContent="Quran.com has no word-by-word meanings in "+nm+" yet.";return}
+  wmBusy.set(lang,0);renderWLKeep();$("st").textContent="Downloading word meanings: "+nm+"…";
+  let failed=false;
+  try{
+    const m=new Array(114),t=new Array(114),q=[...Array(114).keys()].map(i=>i+1);let done=0;
+    const work=async()=>{
+      while(q.length&&!failed){
+        const n=q.shift();
+        try{
+          const W=await fetchWords(n,lang);m[n-1]=[];t[n-1]=[];
+          for(let v=1;v<=QAR[n-1].length;v++){
+            const ws=W[v];if(!ws)throw new Error("incomplete download");
+            m[n-1].push(ws.map(w=>w.mean||""));t[n-1].push(ws.map(w=>w.tr||""));
+          }
+          wmBusy.set(lang,Math.round(++done*100/114));renderWLKeep();
+        }catch(e){failed=true;throw e}
+      }
+    };
+    await Promise.all([work(),work(),work(),work()]);
+    await idbReq((await idbStore("readwrite","wm")).put({lang,t:Date.now(),m},lang));
+    if(!(await wmLoad("_tl"))){await idbReq((await idbStore("readwrite","wm")).put({lang:"_tl",t:Date.now(),m:t},"_tl"));WMC._tl=t}
+    WMC[lang]=m;wmSet.add(lang);
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
+    $("st").textContent="Saved for offline: "+nm;setTimeout(()=>{if($("st").textContent.startsWith("Saved for offline"))$("st").textContent=""},3000);
+    if(lang===wlang)refreshMeanings();
+  }catch(e){$("st").textContent="Download failed: "+nm+" — "+((e&&e.message)||"check your internet")}
+  wmBusy.delete(lang);renderWLKeep();
+}
+async function wmDel(lang){
+  const nm=WL_NAMES[lang]||lang;
+  if(!confirm("Delete the downloaded word meanings “"+nm+"” from this device?\nYou can download them again any time."))return;
+  try{await idbReq((await idbStore("readwrite","wm")).delete(lang))}catch(e){}
+  wmSet.delete(lang);delete WMC[lang];renderWLKeep();
+}
+renderWL();wmInit();
+$("wll").addEventListener("click",e=>{
+  const b=e.target.closest(".dlb");if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  if(b.dataset.wact==="get")wmGet(b.dataset.lang);else if(b.dataset.wact==="del")wmDel(b.dataset.lang);
+},true);
 $("wld").addEventListener("toggle",()=>{if($("wld").open&&!WLloaded){WLloaded=true;loadWL()}});
 $("wll").addEventListener("change",e=>{
   if(e.target.name!=="wl")return;
@@ -1779,6 +1885,23 @@ $("szl").addEventListener("click",e=>{
   if(b.id==="szreset"){["ar","tr"].forEach(k=>{try{localStorage.removeItem(SZ[k].key)}catch(_){}szApply(k,SZ[k].def,false);document.documentElement.style.removeProperty(SZ[k].css)});szRender();return}
   if(b.dataset.sz)szSet(b.dataset.sz,szNow(b.dataset.sz)+(+b.dataset.d));
 });
+
+/* ---- HEADER MENUS on wide screens (tablet / PC): open under their own button and always stay inside the screen.
+        (On phones these menus are bottom sheets from the CSS.) ---- */
+function placeDD(did,pid){
+  const d=$(did),p=$(pid);if(!d||!p||!d.open)return;
+  const st=p.style;
+  if(window.innerWidth<=700){["position","left","top","right","bottom","maxHeight","overflowY"].forEach(k=>st[k]="");return}   // phone: CSS bottom sheet
+  const b=d.querySelector("summary").getBoundingClientRect(),W=window.innerWidth,H=window.innerHeight,m=8,top=b.bottom+9;
+  st.position="fixed";st.right="auto";st.bottom="auto";st.left="0px";st.top=top+"px";
+  st.maxHeight=Math.max(160,H-top-m)+"px";st.overflowY="auto";
+  const pw=Math.min(p.offsetWidth,W-2*m);
+  st.left=Math.round(Math.max(m,Math.min((b.left+pw<=W-m)?b.left:b.right-pw,W-pw-m)))+"px";      // line up with the button's left edge, or its right edge near the screen edge
+}
+const DD=[["fnt","fl"],["lnd","langs"],["tfd","tfl"],["wld","wll"]];
+function placeAllDD(){DD.forEach(([a,b])=>placeDD(a,b))}
+DD.forEach(([a,b])=>$(a).addEventListener("toggle",()=>{placeDD(a,b);requestAnimationFrame(()=>placeDD(a,b));setTimeout(()=>placeDD(a,b),300)}));  // again after the list has been filled in
+window.addEventListener("resize",placeAllDD);
 function renderHome(f){
   const f0=String(f||"").trim(),fl=f0.toLowerCase();
   const list=surahs.filter(s=>!fl||s.englishName.toLowerCase().includes(fl)||s.englishNameTranslation.toLowerCase().includes(fl)||String(s.number)===fl||s.name.includes(f0));
@@ -1801,7 +1924,7 @@ async function open(n,keep){
   try{
     const [r,qw]=await Promise.all([
       Promise.resolve({data:{ayahs:QAR[n-1].map((t,i)=>({numberInSurah:i+1,text:t}))}}),
-      (navigator.onLine===false?Promise.resolve(null):Promise.race([getWords(n),new Promise(r=>setTimeout(()=>r(null),6000))])).catch(()=>null)
+      wordsFor(n)
     ]);
     const ar=r.data,bism=n!==1&&n!==9;
     words={};
@@ -1987,7 +2110,7 @@ const DL={},dlBusy=new Set(),dlSet=new Set();let idb=null;
 const idbReq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function idbStore(mode,name){
   name=name||"tr";
-  if(!idb)idb=await new Promise((res,rej)=>{const r=indexedDB.open("qtr",3);r.onupgradeneeded=()=>{["tr","fonts","tafsir"].forEach(s=>{if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s)})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  if(!idb)idb=await new Promise((res,rej)=>{const r=indexedDB.open("qtr",4);r.onupgradeneeded=()=>{["tr","fonts","tafsir","wm"].forEach(s=>{if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s)})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
   return idb.transaction(name,mode).objectStore(name);
 }
 async function dlInit(){
