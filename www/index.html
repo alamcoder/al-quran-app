@@ -19,7 +19,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f6b4f">
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Al Quran">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Amiri+Quran&family=Scheherazade+New&family=Noto+Naskh+Arabic&family=Lateef&family=Noto+Nastaliq+Urdu&family=Markazi+Text&family=Harmattan&family=Aref+Ruqaa&family=Noto+Kufi+Arabic&family=Reem+Kufi&family=Cairo&family=Tajawal&family=Mirza&family=Noto+Sans+Bengali&display=swap" rel="stylesheet">
 <style>
@@ -373,6 +376,12 @@ main,#main,#side,#view,#lists,#top{min-width:0}
 #szl .szc button{flex:none;min-width:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);cursor:pointer;font-size:15px}
 #szl .szc button:active{background:var(--sel)}
 #szl .szrs{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--muted);cursor:pointer;font-size:14px}
+
+/* iPhone: Safari zooms into any text box smaller than 16px - keep them at 16px so the screen does not jump */
+@supports (-webkit-touch-callout:none){input:not([type=range]):not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+
+.credits{margin:22px 4px 14px;padding:12px 14px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.7;color:var(--muted);text-align:left;direction:ltr}
+.credits a{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -1347,6 +1356,13 @@ function showBm(){
 }
 function exportBm(){
   try{if(window.AndroidStore&&AndroidStore.saveFile){AndroidStore.saveFile("quran-bookmarks.json","application/json",JSON.stringify({app:"quran-reader",version:2,lists},null,2));return}}catch(e){}
+  try{                                  // iPhone / iPad: a downloaded file would not open from a home-screen app, so use the share sheet (Save to Files, AirDrop, ...)
+    const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+    if(ios&&navigator.share&&navigator.canShare){
+      const f=new File([JSON.stringify({app:"quran-reader",version:2,lists},null,2)],"quran-bookmarks.json",{type:"application/json"});
+      if(navigator.canShare({files:[f]})){navigator.share({files:[f],title:"Quran bookmarks"}).catch(()=>{});return}
+    }
+  }catch(e){}
   const blob=new Blob([JSON.stringify({app:"quran-reader",version:2,lists},null,2)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="quran-bookmarks.json";a.click();
 }
@@ -1902,12 +1918,22 @@ const DD=[["fnt","fl"],["lnd","langs"],["tfd","tfl"],["wld","wll"]];
 function placeAllDD(){DD.forEach(([a,b])=>placeDD(a,b))}
 DD.forEach(([a,b])=>$(a).addEventListener("toggle",()=>{placeDD(a,b);requestAnimationFrame(()=>placeDD(a,b));setTimeout(()=>placeDD(a,b),300)}));  // again after the list has been filled in
 window.addEventListener("resize",placeAllDD);
+function creditsHtml(){
+  const a=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  return `<div class="credits"><b>About &amp; credits</b><br>
+    Al Quran reader · free, no ads, no tracking. Source code: ${a("https://github.com/alamcoder/al-quran-app","github.com/alamcoder/al-quran-app")}<br>
+    Quran text: ${a("https://tanzil.net","Tanzil Project")} (via ${a("https://alquran.cloud","AlQuran.cloud")}) · Translations: AlQuran.cloud<br>
+    Grammar and morphology: ${a("https://corpus.quran.com","Quranic Arabic Corpus")} (University of Leeds, Kais Dukes, GNU General Public License), via ${a("https://github.com/mustafa0x/quran-morphology","mustafa0x/quran-morphology")}<br>
+    Word-by-word meanings: ${a("https://quran.com","Quran.com")} · Tafsir: ${a("https://github.com/spa5k/tafsir_api","spa5k/tafsir_api")}<br>
+    Arabic font: KFGQPC Hafs Uthmanic Script, King Fahd Glorious Quran Printing Complex, Madinah<br>
+    ${a("https://alamcoder.github.io/al-quran-app/privacy.html","Privacy policy")}</div>`;
+}
 function renderHome(f){
   const f0=String(f||"").trim(),fl=f0.toLowerCase();
   const list=surahs.filter(s=>!fl||s.englishName.toLowerCase().includes(fl)||s.englishNameTranslation.toLowerCase().includes(fl)||String(s.number)===fl||s.name.includes(f0));
   if(!$("hgridwrap")){
     $("view").innerHTML=`<div class="hist"><div class="rwh"><b>🕘 Last read</b><button class="btn2" id="hclr">Clear</button></div><div id="histbody">${histHtml()}</div></div>
-    <div class="hhead"><h2>All Surahs <span class="ar">سُوَرُ القُرْآن</span></h2><p class="hint">${surahs.length} surahs · tap a card to read. The search box on the left filters this page too.</p></div><div id="hgridwrap"></div>`;
+    <div class="hhead"><h2>All Surahs <span class="ar">سُوَرُ القُرْآن</span></h2><p class="hint">${surahs.length} surahs · tap a card to read. The search box on the left filters this page too.</p></div><div id="hgridwrap"></div>${creditsHtml()}`;
   }
   $("hgridwrap").innerHTML='<div class="hgrid">'+(list.map(s=>`<div class="hc" data-n="${s.number}"><span class="hn">${s.number}</span><div class="har ar">${esc(s.name.replace("سورة","").trim())}</div><b>${hl(s.englishName,f0)}</b><small>${esc(s.englishNameTranslation)}</small><small>${s.numberOfAyahs} verses · ${esc(s.revelationType)}</small></div>`).join("")||'<p class="msg">No surah matches.</p>')+"</div>";
 }
