@@ -1,0 +1,100 @@
+name: Build Google Play bundle (AAB)
+
+# Run this by hand: Actions tab > "Build Google Play bundle (AAB)" > Run workflow.
+# It makes a SIGNED .aab file that you upload to the Google Play Console.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version shown to users (for example 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      VERSION_NAME: ${{ github.event.inputs.version_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the signing secrets are saved on GitHub
+        run: |
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::The secret $v is missing. Repository > Settings > Secrets and variables > Actions > New repository secret."
+              exit 1
+            fi
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Capacitor
+        run: npm install
+
+      - name: Create the Android project
+        run: npx cap add android
+
+      - name: Put the app icons in place
+        run: |
+          mkdir -p android/app/src/main/res
+          cp -r icons/res/. android/app/src/main/res/
+
+      - name: Copy the web app into Android
+        run: npx cap sync android
+
+      - name: Set the version number and the signing key
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          export VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))
+          python3 - <<'PY'
+          import os, re
+          p = "android/app/build.gradle"
+          s = open(p).read()
+          s, n1 = re.subn(r'versionCode \d+', 'versionCode ' + os.environ["VERSION_CODE"], s, count=1)
+          s, n2 = re.subn(r'versionName "[^"]*"', 'versionName "' + os.environ["VERSION_NAME"] + '"', s, count=1)
+          assert n1 == 1 and n2 == 1, "could not set the version"
+          signing = "\n".join([
+              "    signingConfigs {",
+              "        release {",
+              "            storeFile file(\"upload-keystore.jks\")",
+              "            storePassword System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")",
+              "            keyAlias System.getenv(\"ANDROID_KEY_ALIAS\")",
+              "            keyPassword System.getenv(\"ANDROID_KEY_PASSWORD\")",
+              "        }",
+              "    }",
+              "    buildTypes {",
+          ])
+          assert s.count("    buildTypes {") == 1, "buildTypes block not found"
+          s = s.replace("    buildTypes {", signing, 1)
+          old = "        release {\n            minifyEnabled false"
+          assert s.count(old) == 1, "release block not found"
+          s = s.replace(old, "        release {\n            signingConfig signingConfigs.release\n            minifyEnabled false", 1)
+          open(p, "w").write(s)
+          print(s)
+          PY
+
+      - name: Build the signed bundle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Al-Quran-Play-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
