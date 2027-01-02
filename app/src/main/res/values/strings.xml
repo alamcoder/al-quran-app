@@ -1,5 +1,0 @@
-<resources>
-    <string name="app_name">Alam Salah</string>
-    <string name="widget_label">Salah progress</string>
-    <string name="widget_description">Date, time left in the current prayer with a button to tick it, prayers left today, qaza and your achievement.</string>
-</resources>
